@@ -1,0 +1,1770 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CFG Derivation & Parse Tree Visualizer</title>
+    <meta name="description"
+        content="An interactive web tool to visualize leftmost and rightmost derivations and parse trees for Context-Free Grammars. Perfect for students studying formal languages, compilers, and automata theory." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+        href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Playfair+Display:wght@700&display=swap"
+        rel="stylesheet" />
+    <style>
+        /* ── Tokens — JP Morgan Chase Corporate Light Theme ── */
+        :root {
+            /* Backgrounds */
+            --bg: #F4F1EC;
+            --bg-2: #EDE9E2;
+            --bg-card: #FFFFFF;
+            --border: rgba(28, 28, 28, 0.09);
+            --border-glow: rgba(10, 37, 64, 0.28);
+
+            /* Brand palette */
+            --navy: #0A2540;
+            --navy-light: #1B3D5F;
+            --blue-accent: #8BBBD9;
+            --copper-dark: #7A3E1D;
+            --copper-mid: #A56A42;
+            --copper-light: #C4916A;
+            --warm-gray: #E7E2DC;
+
+            /* Text */
+            --text: #1C1C1C;
+            --text-2: #6B6B6B;
+            --text-3: #9B9B9B;
+
+            /* Gradients */
+            --grad: linear-gradient(135deg, #0A2540, #1B3D5F 55%, #A56A42);
+            --grad-copper: linear-gradient(135deg, #7A3E1D, #A56A42);
+            --grad-copper-h: linear-gradient(90deg, #7A3E1D 0%, #A56A42 60%, #C4916A 100%);
+            --grad-card: linear-gradient(145deg, rgba(10, 37, 64, 0.04), rgba(165, 106, 66, 0.04));
+
+            /* Radius */
+            --r-sm: 8px;
+            --r-md: 12px;
+            --r-lg: 18px;
+            --r-xl: 28px;
+
+            /* Shadows */
+            --shadow: 0 4px 24px rgba(28, 28, 28, 0.10), 0 1px 4px rgba(28, 28, 28, 0.06);
+            --shadow-hover: 0 12px 40px rgba(28, 28, 28, 0.14), 0 2px 8px rgba(28, 28, 28, 0.08);
+            --shadow-navy: 0 4px 20px rgba(10, 37, 64, 0.22);
+            --glow-purple: 0 6px 32px rgba(10, 37, 64, 0.12);
+            --glow-teal: 0 6px 32px rgba(122, 62, 29, 0.12);
+
+            --ease: cubic-bezier(0.4, 0, 0.2, 1);
+
+            /* ── Missing aliases (mapped to copper/navy palette) ── */
+            --orange: #A56A42;
+            --orange-light: #C4916A;
+            --orange-dark: #7A3E1D;
+            --text-primary: #1C1C1C;
+            --text-secondary: #6B6B6B;
+            --text-inverse: #FFFFFF;
+            --text-muted: #9B9B9B;
+            --bg-base: #F4F1EC;
+            --bg-surface: #EDE9E2;
+            --shadow-orange: 0 4px 20px rgba(165, 106, 66, 0.40);
+            --shadow-card: 0 4px 24px rgba(28, 28, 28, 0.10), 0 1px 4px rgba(28, 28, 28, 0.06);
+            --grad-text: linear-gradient(90deg, #0A2540 0%, #A56A42 100%);
+            --teal: #7A3E1D;
+        }
+
+        /* ── Reset ── */
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            overflow-x: hidden;
+            line-height: 1.65;
+        }
+
+        /* ── Subtle background texture ── */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 0;
+            background:
+                radial-gradient(ellipse 70% 50% at 15% 5%, rgba(10, 37, 64, 0.04) 0%, transparent 65%),
+                radial-gradient(ellipse 60% 40% at 85% 85%, rgba(122, 62, 29, 0.04) 0%, transparent 65%);
+        }
+
+        /* ── Shared Helpers ── */
+        .container {
+            max-width: 1160px;
+            margin: 0 auto;
+            padding: 0 24px;
+            position: relative;
+            z-index: 2;
+        }
+
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .gradient-text {
+            background: var(--grad-text);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .label {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: var(--copper-dark);
+            background: rgba(122, 62, 29, 0.10);
+            border: 1px solid rgba(122, 62, 29, 0.30);
+            border-radius: 100px;
+            padding: 5px 14px;
+        }
+
+        .label .dot {
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: var(--copper-dark);
+        }
+
+        /* ── NAV ── */
+        nav {
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-bottom: 1px solid var(--border);
+            background: rgba(10, 10, 10, 0.95);
+        }
+
+        .nav-inner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 14px 24px;
+            max-width: 1160px;
+            margin: 0 auto;
+        }
+
+        .nav-logo {
+            font-size: 1rem;
+            font-weight: 800;
+            letter-spacing: 0.02em;
+            text-transform: uppercase;
+            color: #FFFFFF;
+            text-decoration: none;
+            font-family: 'Bebas Neue', sans-serif;
+        }
+
+        .nav-links {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .nav-links a {
+            font-size: 0.85rem;
+            font-weight: 500;
+            color: rgba(255, 255, 255, 0.72);
+            text-decoration: none;
+            padding: 7px 14px;
+            border-radius: var(--r-sm);
+            transition: color 0.2s, background 0.2s;
+        }
+
+        .nav-links a:hover {
+            color: var(--copper-light);
+            background: rgba(165, 106, 66, 0.18);
+        }
+
+        .hamburger {
+            display: none;
+            flex-direction: column;
+            background: none;
+            border: none;
+            cursor: pointer;
+            padding: 4px;
+        }
+
+        .hamburger span {
+            width: 20px;
+            height: 2px;
+            background: #FFFFFF;
+            margin: 3px 0;
+            transition: 0.3s;
+        }
+
+        .hamburger.active span:nth-child(1) {
+            transform: rotate(-45deg) translate(-5px, 5px);
+        }
+
+        .hamburger.active span:nth-child(2) {
+            opacity: 0;
+        }
+
+        .hamburger.active span:nth-child(3) {
+            transform: rotate(45deg) translate(-5px, -5px);
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            text-decoration: none;
+            border-radius: var(--r-sm);
+            font-weight: 600;
+            transition: all 0.22s var(--ease);
+            cursor: pointer;
+            border: none;
+            font-family: 'Inter', sans-serif;
+        }
+
+        .btn-primary {
+            background: var(--copper-dark);
+            color: #FFFFFF;
+            padding: 11px 24px;
+            font-size: 0.9rem;
+            box-shadow: var(--shadow-orange);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px) scale(1.02);
+            background: var(--copper-mid);
+            box-shadow: 0 8px 28px rgba(122, 62, 29, 0.50);
+        }
+
+        .btn-outline {
+            background: transparent;
+            border: 1px solid rgba(28, 28, 28, 0.18);
+            color: var(--text);
+            padding: 11px 24px;
+            font-size: 0.9rem;
+        }
+
+        .btn-outline:hover {
+            background: rgba(122, 62, 29, 0.08);
+            border-color: var(--copper-mid);
+            color: var(--copper-dark);
+            transform: translateY(-2px) scale(1.02);
+        }
+
+        .btn-lg {
+            padding: 16px 36px;
+            font-size: 1rem;
+            border-radius: var(--r-md);
+        }
+
+        /* ── HERO ── */
+        #hero {
+            padding: 100px 0 80px;
+            text-align: center;
+            position: relative;
+            background: var(--bg-base);
+        }
+
+        #hero .label {
+            margin-bottom: 28px;
+        }
+
+        #hero h1 {
+            font-family: 'Bebas Neue', sans-serif;
+            font-size: clamp(2.4rem, 6vw, 4.2rem);
+            font-weight: 400;
+            letter-spacing: 0.02em;
+            line-height: 1.1;
+            margin-bottom: 22px;
+            text-transform: uppercase;
+            color: var(--text);
+        }
+
+        #hero h1 .gradient-text {
+            background: var(--grad-text);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        #hero p {
+            font-size: clamp(1rem, 2.5vw, 1.18rem);
+            color: var(--text-2);
+            max-width: 620px;
+            margin: 0 auto 40px;
+        }
+
+        .hero-ctas {
+            display: flex;
+            gap: 14px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .hero-img-wrap {
+            margin-top: 64px;
+            position: relative;
+            border-radius: var(--r-xl);
+            overflow: hidden;
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow-card);
+            max-width: 860px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .hero-img-wrap img {
+            width: 100%;
+            display: block;
+            border-radius: var(--r-xl);
+        }
+
+        .hero-img-wrap::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(to bottom, transparent 60%, rgba(10, 10, 10, 0.8) 100%);
+            border-radius: var(--r-xl);
+            pointer-events: none;
+        }
+
+        /* ── Hero Parse Tree ── */
+        .hero-parse-tree {
+            background: var(--bg-card);
+            border-radius: calc(var(--r-xl) - 2px);
+            overflow: hidden;
+        }
+
+        .tree-toolbar {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            padding: 13px 22px;
+            background: var(--bg-surface);
+            border-bottom: 1px solid var(--border);
+            flex-wrap: wrap;
+        }
+
+        .tree-label {
+            font-size: 0.72rem;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--copper-dark);
+        }
+
+        .tree-grammar {
+            font-size: 0.82rem;
+            color: var(--text-2);
+            flex: 1;
+        }
+
+        .tree-grammar strong {
+            color: var(--copper-dark);
+            font-weight: 600;
+        }
+
+        .tree-legend-inline {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 0.73rem;
+            color: var(--text-2);
+        }
+
+        .tl-dot {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            border: 2px solid;
+        }
+
+        .tl-dot.tl-nt {
+            background: transparent;
+            border-color: var(--copper-dark);
+        }
+
+        .tl-dot.tl-t {
+            background: var(--text);
+            border-color: var(--text);
+        }
+
+        .tl-dot.tl-eps {
+            background: var(--text-3);
+            border-color: var(--text-3);
+        }
+
+        .tree-svg {
+            display: block;
+            width: 100%;
+            height: auto;
+            padding: 16px 24px 8px;
+            background: repeating-linear-gradient(0deg, transparent, transparent 28px, rgba(255, 255, 255, 0.02) 29px),
+                repeating-linear-gradient(90deg, transparent, transparent 28px, rgba(255, 255, 255, 0.02) 29px);
+        }
+
+        .tree-status-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 11px 22px;
+            background: var(--bg-2);
+            border-top: 1px solid var(--border);
+            font-size: 0.8rem;
+        }
+
+        .tree-step {
+            color: var(--text-3);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.76rem;
+        }
+
+        .tree-result {
+            color: var(--copper-dark);
+            font-size: 0.82rem;
+        }
+
+        .tree-result strong {
+            font-weight: 600;
+        }
+
+        /* ── SECTION SHARED ── */
+        section {
+            padding: 100px 0;
+            position: relative;
+            z-index: 2;
+        }
+
+        .section-header {
+            text-align: center;
+            margin-bottom: 64px;
+        }
+
+        .section-header .label {
+            margin-bottom: 20px;
+        }
+
+        .section-header h2 {
+            font-family: 'Bebas Neue', sans-serif;
+            font-size: clamp(1.8rem, 4vw, 2.8rem);
+            font-weight: 400;
+            letter-spacing: 0.02em;
+            margin-bottom: 14px;
+            text-transform: uppercase;
+            color: var(--text);
+        }
+
+        .section-header p {
+            color: var(--text-2);
+            max-width: 560px;
+            margin: 0 auto;
+            font-size: 1.02rem;
+        }
+
+        /* ── ABOUT ── */
+        #about {
+            background: var(--bg-2);
+            border-top: 1px solid var(--border);
+            border-bottom: 1px solid var(--border);
+        }
+
+        .about-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+            align-items: start;
+        }
+
+        .about-text h2 {
+            font-family: 'Bebas Neue', sans-serif;
+            font-size: clamp(1.6rem, 3.5vw, 2.4rem);
+            font-weight: 400;
+            letter-spacing: 0.02em;
+            margin-bottom: 18px;
+            text-transform: uppercase;
+        }
+
+        .about-text p {
+            color: var(--text-2);
+            font-size: 1.02rem;
+            margin-bottom: 16px;
+        }
+
+        .about-text a {
+            color: var(--copper-dark);
+            text-decoration: none;
+        }
+
+        .about-text a:hover {
+            text-decoration: underline;
+        }
+
+        .stat-strip {
+            display: flex;
+            gap: 28px;
+            margin-top: 32px;
+            flex-wrap: wrap;
+        }
+
+
+        .stat-val {
+            font-size: 2rem;
+            font-weight: 800;
+            letter-spacing: -0.04em;
+            background: var(--grad-text);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .stat-lbl {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            font-weight: 500;
+            margin-top: 2px;
+        }
+
+        .about-visual {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--r-lg);
+            padding: 32px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.88rem;
+            box-shadow: var(--shadow-card);
+        }
+
+        .code-label {
+            font-size: 0.7rem;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--text-3);
+            margin-bottom: 16px;
+        }
+
+        .code-line {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 4px;
+            align-items: baseline;
+        }
+
+        .code-step {
+            color: var(--text-3);
+            min-width: 18px;
+            text-align: right;
+        }
+
+        .nt {
+            color: var(--navy);
+        }
+
+        .t {
+            color: var(--copper-mid);
+        }
+
+        .arr {
+            color: var(--text-3);
+        }
+
+        .code-rule {
+            margin-left: auto;
+            color: var(--text-3);
+            font-size: 0.76rem;
+        }
+
+        /* ── PROBLEM ── */
+
+        .problem-cards {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+        }
+
+        .problem-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--r-lg);
+            padding: 32px 28px;
+            box-shadow: var(--shadow);
+            transition: border-color 0.25s, transform 0.25s, box-shadow 0.25s;
+        }
+
+        .problem-card:hover {
+            border-color: var(--border-glow);
+            transform: translateY(-4px);
+            box-shadow: var(--shadow-hover);
+        }
+
+        .problem-emoji {
+            font-size: 2.2rem;
+            margin-bottom: 18px;
+            display: block;
+        }
+
+        .problem-card h3 {
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin-bottom: 10px;
+        }
+
+        .problem-card p {
+            color: var(--text-2);
+            font-size: 0.9rem;
+            line-height: 1.65;
+        }
+
+        /* ── FEATURES ── */
+        #features {
+            background: var(--bg-2);
+            border-top: 1px solid var(--border);
+            border-bottom: 1px solid var(--border);
+        }
+
+        .features-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 20px;
+        }
+
+        .feature-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--r-lg);
+            padding: 32px 26px;
+            position: relative;
+            overflow: hidden;
+            box-shadow: var(--shadow);
+            transition: border-color 0.25s, transform 0.25s, box-shadow 0.25s;
+        }
+
+        .feature-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: var(--grad-copper-h);
+            opacity: 0;
+            transition: opacity 0.25s;
+        }
+
+        .feature-card:hover {
+            border-color: var(--border-glow);
+            transform: translateY(-4px);
+            box-shadow: var(--shadow-hover);
+        }
+
+        .feature-card:hover::before {
+            opacity: 1;
+        }
+
+        .feature-icon {
+            width: 52px;
+            height: 52px;
+            border-radius: var(--r-sm);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            margin-bottom: 18px;
+        }
+
+        .feature-icon.purple {
+            background: rgba(10, 37, 64, 0.08);
+        }
+
+        .feature-icon.teal {
+            background: rgba(122, 62, 29, 0.10);
+        }
+
+        .feature-icon.pink {
+            background: rgba(139, 187, 217, 0.18);
+        }
+
+        .feature-icon.amber {
+            background: rgba(165, 106, 66, 0.12);
+        }
+
+        .feature-icon.cyan {
+            background: rgba(196, 164, 106, 0.15);
+        }
+
+        .feature-card h3 {
+            font-size: 1.05rem;
+            font-weight: 600;
+            margin-bottom: 10px;
+        }
+
+        .feature-card p {
+            color: var(--text-2);
+            font-size: 0.88rem;
+            line-height: 1.65;
+        }
+
+        /* ── BACKGROUND / THEORY ── */
+
+        .theory-grid {
+            display: grid;
+            grid-template-columns: 1.1fr 1fr;
+            gap: 48px;
+            align-items: center;
+        }
+
+        .theory-text h2 {
+            font-family: 'Bebas Neue', sans-serif;
+            font-size: clamp(1.6rem, 3.5vw, 2.4rem);
+            font-weight: 400;
+            letter-spacing: 0.02em;
+            margin-bottom: 18px;
+            text-transform: uppercase;
+            color: var(--text);
+        }
+
+        .theory-text p {
+            color: var(--text-2);
+            margin-bottom: 14px;
+            font-size: 1.02rem;
+        }
+
+        .theory-pills {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 24px;
+        }
+
+        .pill {
+            font-size: 0.8rem;
+            font-weight: 600;
+            padding: 6px 14px;
+            border-radius: 100px;
+            border: 1px solid var(--border);
+            background: var(--warm-gray);
+            color: var(--text-2);
+        }
+
+        .pill.purple {
+            border-color: rgba(10, 37, 64, 0.25);
+            background: rgba(10, 37, 64, 0.07);
+            color: var(--navy);
+        }
+
+        .pill.teal {
+            border-color: rgba(122, 62, 29, 0.3);
+            background: rgba(122, 62, 29, 0.08);
+            color: var(--copper-dark);
+        }
+
+        .pill.pink {
+            border-color: rgba(139, 187, 217, 0.4);
+            background: rgba(139, 187, 217, 0.15);
+            color: var(--navy-light);
+        }
+
+        .theory-visual {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .theory-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--r-md);
+            padding: 20px 22px;
+            display: flex;
+            align-items: flex-start;
+            gap: 14px;
+            box-shadow: var(--shadow);
+            transition: border-color 0.25s, box-shadow 0.25s;
+        }
+
+        .theory-card:hover {
+            border-color: var(--border-glow);
+            box-shadow: var(--shadow-hover);
+        }
+
+        .theory-card-icon {
+            font-size: 1.4rem;
+            flex-shrink: 0;
+            margin-top: 2px;
+        }
+
+        .theory-card h4 {
+            font-size: 0.95rem;
+            font-weight: 600;
+            margin-bottom: 5px;
+        }
+
+        .theory-card p {
+            font-size: 0.84rem;
+            color: var(--text-2);
+            line-height: 1.55;
+        }
+
+        /* ── HOW IT WORKS ── */
+        #howitworks {
+            background: var(--bg-2);
+            border-top: 1px solid var(--border);
+            border-bottom: 1px solid var(--border);
+            /* explicitly matched to bg-2 token */
+        }
+
+        .steps-row {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 20px;
+            position: relative;
+        }
+
+        .steps-row::before {
+            content: '';
+            position: absolute;
+            top: 38px;
+            left: calc(12.5% + 20px);
+            right: calc(12.5% + 20px);
+            height: 1px;
+            background: linear-gradient(90deg, var(--navy), var(--copper-mid));
+            opacity: 0.25;
+        }
+
+        .step-item {
+            text-align: center;
+            padding: 32px 20px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--r-lg);
+            box-shadow: var(--shadow);
+            transition: border-color 0.25s, transform 0.25s, box-shadow 0.25s;
+        }
+
+        .step-item:hover {
+            border-color: var(--border-glow);
+            transform: translateY(-4px);
+            box-shadow: var(--shadow-hover);
+        }
+
+        .step-num {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 18px;
+            font-weight: 800;
+            font-size: 1.1rem;
+            background: var(--navy);
+            color: #fff;
+            box-shadow: var(--shadow-navy);
+        }
+
+        .step-item h3 {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .step-item p {
+            font-size: 0.85rem;
+            color: var(--text-2);
+            line-height: 1.6;
+        }
+
+        /* ── USE CASES ── */
+
+        .usecases-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+        }
+
+        .usecase-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--r-lg);
+            padding: 30px 28px;
+            display: flex;
+            align-items: flex-start;
+            gap: 20px;
+            box-shadow: var(--shadow);
+            transition: border-color 0.25s, transform 0.25s, box-shadow 0.25s;
+        }
+
+        .usecase-card:hover {
+            border-color: var(--border-glow);
+            transform: translateY(-3px);
+            box-shadow: var(--shadow-hover);
+        }
+
+        .usecase-icon {
+            font-size: 2rem;
+            flex-shrink: 0;
+            width: 60px;
+            height: 60px;
+            border-radius: var(--r-md);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(10, 37, 64, 0.07);
+        }
+
+        .usecase-card h3 {
+            font-size: 1.05rem;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .usecase-card p {
+            font-size: 0.88rem;
+            color: var(--text-2);
+            line-height: 1.65;
+        }
+
+        /* ── TECH STACK ── */
+        #tech {
+            background: var(--bg-2);
+            border-top: 1px solid var(--border);
+            border-bottom: 1px solid var(--border);
+        }
+
+        .tech-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 16px;
+        }
+
+        .tech-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--r-md);
+            padding: 26px 22px;
+            text-align: center;
+            box-shadow: var(--shadow);
+            transition: border-color 0.25s, transform 0.25s, box-shadow 0.25s;
+        }
+
+        .tech-card:hover {
+            border-color: var(--border-glow);
+            transform: translateY(-3px);
+            box-shadow: var(--shadow-hover);
+        }
+
+        .tech-icon {
+            font-size: 2rem;
+            margin-bottom: 12px;
+            display: block;
+        }
+
+        .tech-card h3 {
+            font-size: 0.95rem;
+            font-weight: 600;
+            margin-bottom: 6px;
+        }
+
+        .tech-card p {
+            font-size: 0.78rem;
+            color: var(--text-3);
+        }
+
+        /* ── CTA ── */
+        #cta {
+            text-align: center;
+            padding: 120px 0;
+        }
+
+        .cta-box {
+            background: var(--grad-copper);
+            border-radius: var(--r-xl);
+            padding: 80px 48px;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 8px 40px rgba(122, 62, 29, 0.3);
+        }
+
+        .cta-box::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(ellipse 60% 60% at 50% 0%, rgba(255, 255, 255, 0.08) 0%, transparent 70%);
+        }
+
+        .cta-box h2 {
+            font-family: 'Bebas Neue', sans-serif;
+            font-size: clamp(2rem, 5vw, 3rem);
+            font-weight: 400;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            margin-bottom: 16px;
+            position: relative;
+            z-index: 1;
+            color: #fff;
+        }
+
+        .cta-box .gradient-text {
+            background: none;
+            -webkit-background-clip: unset;
+            -webkit-text-fill-color: rgba(255, 220, 180, 0.95);
+            background-clip: unset;
+            color: rgba(255, 220, 180, 0.95);
+        }
+
+        .cta-box p {
+            color: rgba(255, 255, 255, 0.82);
+            font-size: 1.08rem;
+            max-width: 480px;
+            margin: 0 auto 40px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .cta-btns {
+            display: flex;
+            gap: 14px;
+            justify-content: center;
+            flex-wrap: wrap;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* ── FOOTER ── */
+        footer {
+            background: var(--bg);
+            padding: 48px 0;
+            border-top: 1px solid var(--border);
+        }
+
+        .footer-inner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 24px;
+        }
+
+        .footer-logo {
+            font-size: 1rem;
+            font-weight: 800;
+            letter-spacing: 0.02em;
+            text-transform: uppercase;
+            color: var(--text);
+            font-family: 'Bebas Neue', sans-serif;
+        }
+
+        .footer-desc {
+            font-size: 0.82rem;
+            color: var(--text-2);
+            margin-top: 6px;
+            max-width: 320px;
+        }
+
+        .footer-links {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .footer-links a {
+            font-size: 0.83rem;
+            color: var(--text-2);
+            text-decoration: none;
+            padding: 6px 12px;
+            border-radius: var(--r-sm);
+            border: 1px solid var(--border);
+            transition: all 0.2s;
+        }
+
+        .footer-links a:hover {
+            color: var(--copper-dark);
+            border-color: var(--copper-mid);
+            background: rgba(122, 62, 29, 0.08);
+        }
+
+        .footer-copy {
+            font-size: 0.78rem;
+            color: var(--text-3);
+        }
+
+        /* ── Divider ── */
+        .divider {
+            height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(10, 37, 64, 0.18), transparent);
+            margin: 0 auto;
+            max-width: 400px;
+        }
+
+        /* ── Reveal animation ── */
+        .reveal {
+            opacity: 0;
+            transform: translateY(28px);
+            transition: opacity 0.6s var(--ease), transform 0.6s var(--ease);
+        }
+
+        .reveal.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* ── Responsive ── */
+        @media (max-width: 920px) {
+
+            .nav-links {
+                position: fixed;
+                top: 100%;
+                left: 0;
+                width: 100%;
+                height: 0;
+                background: rgba(10, 10, 10, 0.97);
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                overflow: hidden;
+                transition: height 0.3s;
+                z-index: 99;
+            }
+
+            .nav-links.active {
+                height: 300px;
+            }
+
+            .hamburger {
+                display: flex;
+            }
+
+            .about-grid,
+            .theory-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .problem-cards {
+                grid-template-columns: 1fr;
+            }
+
+            .steps-row {
+                grid-template-columns: 1fr 1fr;
+            }
+
+            .steps-row::before {
+                display: none;
+            }
+
+            .usecases-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 600px) {
+            section {
+                padding: 72px 0;
+            }
+
+            .steps-row {
+                grid-template-columns: 1fr;
+            }
+
+            .features-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .nav-links a:not(:last-child) {
+                display: none;
+            }
+
+            .cta-box {
+                padding: 48px 24px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- ── NAV ── -->
+    <nav id="top">
+        <div class="nav-inner">
+            <a class="nav-logo" href="#top">CFG Visualizer</a>
+            <div class="nav-links">
+                <a href="#about">About</a>
+                <a href="#features">Features</a>
+                <a href="#howitworks">How It Works</a>
+                <a href="#grammar-guide">Guide</a>
+                <a href="#tech">Tech</a>
+                <a href="visualizer.html" class="btn btn-primary" style="padding:9px 20px;font-size:0.85rem;">Launch App
+                    →</a>
+            </div>
+            <button class="hamburger" aria-label="Toggle menu">
+                <span></span>
+                <span></span>
+                <span></span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- ── HERO ── -->
+    <section id="hero">
+        <div class="container">
+            <div class="label reveal"><span class="dot"></span>Formal Languages &amp; Automata Theory</div>
+            <h1 class="reveal">
+                <span class="gradient-text">CFG Derivation</span><br />&amp; Parse Tree Visualizer
+            </h1>
+            <p class="reveal">
+                Input any Context-Free Grammar and a string to instantly generate
+                leftmost &amp; rightmost derivations, step-by-step — with a beautiful,
+                interactive parse tree.
+            </p>
+            <div class="hero-ctas reveal">
+                <a href="visualizer.html" class="btn btn-primary btn-lg">Try the Visualizer &rarr;</a>
+                <a href="#features" class="btn btn-outline btn-lg">Explore Features</a>
+            </div>
+
+            <div class="hero-img-wrap reveal" style="animation-delay:0.2s">
+                <!-- Inline parse tree visualization — S → aSb | ε, "aabb" -->
+                <div class="hero-parse-tree" aria-label="Parse tree for grammar S → aSb | ε, input aabb">
+                    <div class="tree-toolbar">
+                        <span class="tree-label">Parse Tree</span>
+                        <span class="tree-grammar mono">S → aSb | ε &nbsp;·&nbsp; input: <strong>aabb</strong></span>
+                        <div class="tree-legend-inline">
+                            <span class="tl-dot tl-nt"></span><span>Non-terminal</span>
+                            <span class="tl-dot tl-t"></span><span>Terminal</span>
+                            <span class="tl-dot tl-eps"></span><span>ε</span>
+                        </div>
+                    </div>
+                    <svg viewBox="0 0 760 320" xmlns="http://www.w3.org/2000/svg" class="tree-svg">
+                        <!-- Edges -->
+                        <!-- S → a(1) S(inner) b(1) -->
+                        <line x1="380" y1="48" x2="140" y2="128" stroke="#b3b3b3" stroke-width="1.5"
+                            stroke-opacity="0.25" />
+                        <line x1="380" y1="48" x2="380" y2="128" stroke="#b3b3b3" stroke-width="1.5"
+                            stroke-opacity="0.25" />
+                        <line x1="380" y1="48" x2="620" y2="128" stroke="#b3b3b3" stroke-width="1.5"
+                            stroke-opacity="0.25" />
+                        <!-- S(inner) → a(2) S(eps) b(2) -->
+                        <line x1="380" y1="128" x2="280" y2="208" stroke="#b3b3b3" stroke-width="1.5"
+                            stroke-opacity="0.25" />
+                        <line x1="380" y1="128" x2="380" y2="208" stroke="#b3b3b3" stroke-width="1.5"
+                            stroke-opacity="0.25" />
+                        <line x1="380" y1="128" x2="480" y2="208" stroke="#b3b3b3" stroke-width="1.5"
+                            stroke-opacity="0.25" />
+                        <!-- S(eps) → ε -->
+                        <line x1="380" y1="208" x2="380" y2="280" stroke="#b3b3b3" stroke-width="1.5"
+                            stroke-opacity="0.2" />
+
+                        <!-- Root: S -->
+                        <circle cx="380" cy="48" r="26" fill="transparent" stroke="#7A3E1D" stroke-width="2" />
+                        <text x="380" y="48" text-anchor="middle" dominant-baseline="central"
+                            font-family="Inter,sans-serif" font-size="13" font-weight="700" fill="#7A3E1D">S</text>
+
+                        <!-- Level 1: a  S  b -->
+                        <circle cx="140" cy="128" r="24" fill="#ffffff" stroke="#ffffff" stroke-width="2" />
+                        <text x="140" y="128" text-anchor="middle" dominant-baseline="central"
+                            font-family="JetBrains Mono,monospace" font-size="13" font-weight="600"
+                            fill="#0a0a0a">a</text>
+
+                        <circle cx="380" cy="128" r="26" fill="transparent" stroke="#7A3E1D" stroke-width="2" />
+                        <text x="380" y="128" text-anchor="middle" dominant-baseline="central"
+                            font-family="Inter,sans-serif" font-size="13" font-weight="700" fill="#7A3E1D">S</text>
+
+                        <circle cx="620" cy="128" r="24" fill="#ffffff" stroke="#ffffff" stroke-width="2" />
+                        <text x="620" y="128" text-anchor="middle" dominant-baseline="central"
+                            font-family="JetBrains Mono,monospace" font-size="13" font-weight="600"
+                            fill="#0a0a0a">b</text>
+
+                        <!-- Level 2: a  S  b -->
+                        <circle cx="280" cy="208" r="24" fill="#ffffff" stroke="#ffffff" stroke-width="2" />
+                        <text x="280" y="208" text-anchor="middle" dominant-baseline="central"
+                            font-family="JetBrains Mono,monospace" font-size="13" font-weight="600"
+                            fill="#0a0a0a">a</text>
+
+                        <circle cx="380" cy="208" r="26" fill="transparent" stroke="#7A3E1D" stroke-width="2" />
+                        <text x="380" y="208" text-anchor="middle" dominant-baseline="central"
+                            font-family="Inter,sans-serif" font-size="13" font-weight="700" fill="#7A3E1D">S</text>
+
+                        <circle cx="480" cy="208" r="24" fill="#ffffff" stroke="#ffffff" stroke-width="2" />
+                        <text x="480" y="208" text-anchor="middle" dominant-baseline="central"
+                            font-family="JetBrains Mono,monospace" font-size="13" font-weight="600"
+                            fill="#0a0a0a">b</text>
+
+                        <!-- Level 3: ε -->
+                        <circle cx="380" cy="280" r="22" fill="#808080" stroke="#808080" stroke-width="1.5" stroke-dasharray="4 3" />
+                        <text x="380" y="280" text-anchor="middle" dominant-baseline="central"
+                            font-family="Inter,sans-serif" font-size="13" font-style="italic" fill="#0a0a0a">ε</text>
+
+                        <!-- Rule annotations -->
+                        <text x="500" y="92" font-family="JetBrains Mono,monospace" font-size="10" fill="#b3b3b3"
+                            opacity="0.8">S→aSb</text>
+                        <text x="500" y="172" font-family="JetBrains Mono,monospace" font-size="10" fill="#b3b3b3"
+                            opacity="0.8">S→aSb</text>
+                        <text x="412" y="250" font-family="JetBrains Mono,monospace" font-size="10" fill="#b3b3b3"
+                            opacity="0.8">S→ε</text>
+                    </svg>
+                    <div class="tree-status-bar">
+                        <span class="tree-step">Step 3 / 3</span>
+                        <span class="tree-result">✓ <strong>"aabb"</strong> derived in 3 steps</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ── ABOUT ── -->
+    <section id="about">
+        <div class="container">
+            <div class="about-grid">
+                <div class="about-text reveal">
+                    <div class="label" style="margin-bottom:22px"><span class="dot"></span>About the Project</div>
+                    <h2>Visual learning for<br /><span class="gradient-text">formal languages</span></h2>
+                    <p>
+                        CFG Derivation &amp; Parse Tree Visualizer is an interactive educational tool that
+                        bridges the gap between abstract grammar theory and intuitive understanding.
+                    </p>
+                    <p>
+                        Whether you're studying <strong>formal languages</strong>, working through
+                        <strong>compiler design</strong> coursework, or teaching
+                        <strong>automata theory</strong>, this tool gives you an instant visual
+                        representation of how strings are generated from grammar rules.
+                    </p>
+                    <div class="stat-strip">
+                        <div class="stat">
+                            <div class="stat-val">2</div>
+                            <div class="stat-lbl">Derivation Modes</div>
+                        </div>
+                        <div class="stat">
+                            <div class="stat-val">5+</div>
+                            <div class="stat-lbl">Example Grammars</div>
+                        </div>
+                        <div class="stat">
+                            <div class="stat-val">∞</div>
+                            <div class="stat-lbl">Custom Grammars</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="about-visual reveal" style="animation-delay:0.15s">
+                    <div class="code-label">Leftmost Derivation — S → aSb | ε, input: aabb</div>
+                    <div class="code-line">
+                        <span class="code-step">0</span>
+                        <span><span class="nt">S</span></span>
+                    </div>
+                    <div class="code-line">
+                        <span class="code-step">1</span>
+                        <span><span class="nt">a</span><span class="nt">S</span><span class="nt">b</span></span>
+                        <span class="code-rule">S → aSb</span>
+                    </div>
+                    <div class="code-line">
+                        <span class="code-step">2</span>
+                        <span><span class="nt">a</span><span class="nt">a</span><span class="nt">S</span><span
+                                class="nt">b</span><span class="nt">b</span></span>
+                        <span class="code-rule">S → aSb</span>
+                    </div>
+                    <div class="code-line">
+                        <span class="code-step">3</span>
+                        <span><span class="t">a</span><span class="t">a</span><span class="nt"
+                                style="color:var(--text-3);font-style:italic">ε</span><span class="t">b</span><span
+                                class="t">b</span></span>
+                        <span class="code-rule">S → ε</span>
+                    </div>
+                    <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--border);">
+                        <div class="code-label" style="margin-bottom:10px">Result</div>
+                        <span style="color:var(--copper-dark);font-size:1.1rem;font-weight:600">✓ "aabb" derived in 3
+                            steps</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <div class="divider"></div>
+
+    <!-- ── PROBLEM ── -->
+    <section id="problem">
+        <div class="container">
+            <div class="section-header reveal">
+                <div class="label"><span class="dot"></span>The Problem</div>
+                <h2>Why visualizing CFGs is <span class="gradient-text">hard</span></h2>
+                <p>Traditional textbooks leave students struggling to connect grammar rules to how strings are actually
+                    derived.</p>
+            </div>
+            <div class="problem-cards">
+                <div class="problem-card reveal">
+                    <span class="problem-emoji">01</span>
+                    <h3>Textbook Derivations are Abstract</h3>
+                    <p>Written derivation steps on paper are hard to follow, especially for deep or ambiguous grammars.
+                        Students lose track of which non-terminal gets expanded and why.</p>
+                </div>
+                <div class="problem-card reveal" style="animation-delay:0.1s">
+                    <span class="problem-emoji">02</span>
+                    <h3>Parse Trees Are Hard to Draw</h3>
+                    <p>Manually constructing a parse tree from scratch is error-prone and time-consuming. A single
+                        mistake early in the tree cascades into a wrong result.</p>
+                </div>
+                <div class="problem-card reveal" style="animation-delay:0.2s">
+                    <span class="problem-emoji">03</span>
+                    <h3>No Instant Feedback</h3>
+                    <p>Without a tool to verify derivations, students don't know whether their grammar is correct or
+                        whether a string actually belongs to the language — until it's too late.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ── FEATURES ── -->
+    <section id="features">
+        <div class="container">
+            <div class="section-header reveal">
+                <div class="label"><span class="dot"></span>Key Features</div>
+                <h2>Everything you need to <span class="gradient-text">understand CFGs</span></h2>
+                <p>Five core capabilities, working together to turn abstract theory into concrete insight.</p>
+            </div>
+            <div class="features-grid">
+                <div class="feature-card reveal">
+                    <div class="feature-icon purple">G</div>
+                    <h3>Grammar Input &amp; Validation</h3>
+                    <p>Type your CFG rules in natural format (<span class="mono" style="color:var(--navy)">S → aSb |
+                            ε</span>). The parser validates your grammar and clearly identifies any issues.</p>
+                </div>
+                <div class="feature-card reveal" style="animation-delay:0.07s">
+                    <div class="feature-icon teal">&larr;</div>
+                    <h3>Leftmost Derivation</h3>
+                    <p>Always expands the leftmost non-terminal first — the standard strategy used in top-down parsing
+                        and LL parsers. Each step is colour-highlighted.</p>
+                </div>
+                <div class="feature-card reveal" style="animation-delay:0.14s">
+                    <div class="feature-icon pink">&rarr;</div>
+                    <h3>Rightmost Derivation</h3>
+                    <p>Expands the rightmost non-terminal first — the strategy underlying bottom-up LR parsers. Switch
+                        modes with one click to compare both.</p>
+                </div>
+                <div class="feature-card reveal" style="animation-delay:0.21s">
+                    <div class="feature-icon amber">T</div>
+                    <h3>Interactive Parse Tree</h3>
+                    <p>An SVG parse tree renders automatically using D3.js. Pan, zoom, and click any node to highlight
+                        its subtree. Non-terminals and terminals are colour-coded.</p>
+                </div>
+                <div class="feature-card reveal" style="animation-delay:0.28s">
+                    <div class="feature-icon cyan">!</div>
+                    <h3>Smart Error Handling</h3>
+                    <p>If the string cannot be derived from the grammar, a clear, friendly message explains the failure
+                        immediately — no cryptic error codes.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <div class="divider"></div>
+
+    <!-- ── BACKGROUND / THEORY ── -->
+    <section id="background">
+        <div class="container">
+            <div class="theory-grid">
+                <div class="theory-text reveal">
+                    <div class="label" style="margin-bottom:22px"><span class="dot"></span>Theoretical Background</div>
+                    <h2>Rooted in <span class="gradient-text">formal language theory</span></h2>
+                    <p>
+                        Context-Free Grammars (CFGs) form a cornerstone of theoretical computer science.
+                        Introduced by Noam Chomsky as part of the Chomsky hierarchy, they sit at Type-2
+                        in expressiveness — powerful enough to describe most programming language syntax.
+                    </p>
+                    <p>
+                        A CFG consists of a set of production rules that describe how strings in a language
+                        can be generated from a start symbol, by successively replacing non-terminals
+                        with right-hand side alternatives.
+                    </p>
+                    <div class="theory-pills">
+                        <span class="pill purple">Chomsky Hierarchy</span>
+                        <span class="pill teal">Pushdown Automata</span>
+                        <span class="pill pink">CYK Algorithm</span>
+                        <span class="pill">LL &amp; LR Parsing</span>
+                        <span class="pill">Ambiguity</span>
+                    </div>
+                </div>
+                <div class="theory-visual reveal" style="animation-delay:0.15s">
+                    <div class="theory-card">
+                        <span class="theory-card-icon">&lt;/&gt;</span>
+                        <div>
+                            <h4>Compiler Design</h4>
+                            <p>Every modern programming language has a grammar. Parsers use derivation strategies to
+                                build ASTs from source code — the same concept this tool visualizes.</p>
+                        </div>
+                    </div>
+                    <div class="theory-card">
+                        <span class="theory-card-icon">Aa</span>
+                        <div>
+                            <h4>Natural Language Processing</h4>
+                            <p>CFGs model the syntactic structure of natural languages. Computational linguistics relies
+                                on parse trees to understand sentence structure.</p>
+                        </div>
+                    </div>
+                    <div class="theory-card">
+                        <span class="theory-card-icon">&#8747;</span>
+                        <div>
+                            <h4>Automata Theory Courses</h4>
+                            <p>CFGs, pushdown automata, and their equivalence are standard topics in undergraduate CS
+                                theory — all of which this tool helps make tangible.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ── HOW IT WORKS ── -->
+    <section id="howitworks">
+        <div class="container">
+            <div class="section-header reveal">
+                <div class="label"><span class="dot"></span>How It Works</div>
+                <h2>Four steps to <span class="gradient-text">understanding your grammar</span></h2>
+                <p>From input to parse tree in seconds.</p>
+            </div>
+            <div class="steps-row">
+                <div class="step-item reveal">
+                    <div class="step-num">1</div>
+                    <h3>Enter Grammar Rules</h3>
+                    <p>Type your CFG production rules one per line, using <span class="mono"
+                            style="color:var(--navy)">→</span> or <span class="mono" style="color:var(--navy)">-></span>
+                        and <span class="mono" style="color:var(--navy)">|</span> for alternatives.</p>
+                </div>
+                <div class="step-item reveal" style="animation-delay:0.08s">
+                    <div class="step-num">2</div>
+                    <h3>Type Your String</h3>
+                    <p>Enter the string you want to derive — or leave it blank to check the empty string ε.</p>
+                </div>
+                <div class="step-item reveal" style="animation-delay:0.16s">
+                    <div class="step-num">3</div>
+                    <h3>Choose Derivation Mode</h3>
+                    <p>Select <strong>Leftmost</strong> or <strong>Rightmost</strong> to control which non-terminal is
+                        expanded at each step.</p>
+                </div>
+                <div class="step-item reveal" style="animation-delay:0.24s">
+                    <div class="step-num">4</div>
+                    <h3>Visualize the Parse Tree</h3>
+                    <p>Instantly see step-by-step derivation and a zoomable, interactive SVG parse tree with
+                        colour-coded nodes.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <div class="divider"></div>
+
+    <!-- ── GRAMMAR GUIDE ── -->
+    <section id="grammar-guide">
+        <div class="container">
+            <div class="section-header reveal">
+                <div class="label"><span class="dot"></span>Grammar Guide</div>
+                <h2>Writing rules for <span class="gradient-text">everyday users</span></h2>
+                <p>Not a computer scientist? No problem! Here is a simple guide on how to type your grammar rules so the
+                    visualizer understands them.</p>
+            </div>
+            <div class="usecases-grid">
+                <div class="usecase-card reveal">
+                    <div class="usecase-icon" style="color: var(--navy-light); background: rgba(139, 187, 217, 0.18);">A
+                    </div>
+                    <div>
+                        <h3>1. Non-Terminals (Building Blocks)</h3>
+                        <p>These are placeholders that can be replaced by other things. Use <strong>capital
+                                letters</strong> (like <span class="mono">S</span>, <span class="mono">A</span>, <span
+                                class="mono">Expr</span>) for them. Every grammar must start with one!</p>
+                    </div>
+                </div>
+                <div class="usecase-card reveal" style="animation-delay:0.1s">
+                    <div class="usecase-icon" style="color: var(--copper-dark); background: rgba(122, 62, 29, 0.10);">a
+                    </div>
+                    <div>
+                        <h3>2. Terminals (Final Words)</h3>
+                        <p>These are the actual characters or words in your final string. Anything that's
+                            <strong>not</strong> a capital letter (like <span class="mono">a</span>, <span
+                                class="mono">b</span>, <span class="mono">+</span>, <span class="mono">id</span>) is
+                            treated as a terminal.</p>
+                    </div>
+                </div>
+                <div class="usecase-card reveal" style="animation-delay:0.05s">
+                    <div class="usecase-icon" style="color: #a56a42; background: rgba(165, 106, 66, 0.12);">&rarr;</div>
+                    <div>
+                        <h3>3. Rules &amp; Alternatives</h3>
+                        <p>Use an arrow (<span class="mono">-&gt;</span>) to show what a placeholder turns into. If a
+                            placeholder can turn into multiple things, separate them with a vertical bar (<span
+                                class="mono">|</span>). Example: <span class="mono">S -&gt; a S b | c</span>.</p>
+                    </div>
+                </div>
+                <div class="usecase-card reveal" style="animation-delay:0.15s">
+                    <div class="usecase-icon" style="color: var(--navy); background: rgba(10, 37, 64, 0.08);">&epsilon;
+                    </div>
+                    <div>
+                        <h3>4. The Empty String</h3>
+                        <p>Sometimes a placeholder should vanish completely. To represent "nothing" (epsilon), just type
+                            <span class="mono">eps</span> or <span class="mono">empty</span>. Example: <span
+                                class="mono">S -&gt; a S | eps</span>.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <div class="divider"></div>
+
+    <!-- ── USE CASES ── -->
+    <section id="usecases">
+        <div class="container">
+            <div class="section-header reveal">
+                <div class="label"><span class="dot"></span>Use Cases</div>
+                <h2>Built for <span class="gradient-text">students &amp; educators</span></h2>
+            </div>
+            <div class="usecases-grid">
+                <div class="usecase-card reveal">
+                    <div class="usecase-icon">&#9651;</div>
+                    <div>
+                        <h3>Automata Theory Students</h3>
+                        <p>Turn pages of derivation steps into a visual parse tree in seconds. Verify your homework
+                            answers and build intuition for how CFGs work before exams.</p>
+                    </div>
+                </div>
+                <div class="usecase-card reveal" style="animation-delay:0.1s">
+                    <div class="usecase-icon">&lt;/&gt;</div>
+                    <div>
+                        <h3>Compiler Design Coursework</h3>
+                        <p>Understand how LL and LR parsers differ by comparing leftmost vs. rightmost derivations for
+                            the same grammar and input string side-by-side.</p>
+                    </div>
+                </div>
+                <div class="usecase-card reveal" style="animation-delay:0.05s">
+                    <div class="usecase-icon">&#10003;</div>
+                    <div>
+                        <h3>Understanding Grammar Derivations</h3>
+                        <p>Struggling to follow a tricky derivation in a textbook? Paste the grammar in, type the
+                            string, and watch the tool trace every step of the expansion.</p>
+                    </div>
+                </div>
+                <div class="usecase-card reveal" style="animation-delay:0.15s">
+                    <div class="usecase-icon">&#9670;</div>
+                    <div>
+                        <h3>Teaching Tools for Professors</h3>
+                        <p>Live-demo parse trees in lectures. Load any grammar you're teaching, enter example strings,
+                            and display parse trees instantly on a projector.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ── TECH STACK ── -->
+    <section id="tech">
+        <div class="container">
+            <div class="section-header reveal">
+                <div class="label"><span class="dot"></span>Technologies Used</div>
+                <h2>Built with modern <span class="gradient-text">web tools</span></h2>
+                <p>A fully static application — no server, no dependencies to install. Just open and use.</p>
+            </div>
+            <div class="tech-grid">
+                <div class="tech-card reveal">
+                    <span class="tech-icon">HTML</span>
+                    <h3>HTML5</h3>
+                    <p>Semantic, accessible markup for the full app structure</p>
+                </div>
+                <div class="tech-card reveal" style="animation-delay:0.06s">
+                    <span class="tech-icon">CSS</span>
+                    <h3>CSS3</h3>
+                    <p>Custom design system with CSS variables, grid, and animations</p>
+                </div>
+                <div class="tech-card reveal" style="animation-delay:0.12s">
+                    <span class="tech-icon">JS</span>
+                    <h3>Vanilla JS</h3>
+                    <p>Zero-framework grammar parser, derivation engine, and UI controller</p>
+                </div>
+                <div class="tech-card reveal" style="animation-delay:0.18s">
+                    <span class="tech-icon">D3</span>
+                    <h3>D3.js v7</h3>
+                    <p>SVG parse tree rendering with zoom, pan, and interactive subtree highlight</p>
+                </div>
+                <div class="tech-card reveal" style="animation-delay:0.24s">
+                    <span class="tech-icon">Aa</span>
+                    <h3>Google Fonts</h3>
+                    <p>Inter for UI text, JetBrains Mono for grammar and derivation code</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ── CTA ── -->
+    <section id="cta">
+        <div class="container">
+            <div class="cta-box reveal">
+                <h2>Ready to visualize your<br /><span class="gradient-text">first grammar?</span></h2>
+                <p>No installation needed. Open the tool, paste your CFG, and see your parse tree in seconds.</p>
+                <div class="cta-btns">
+                    <a href="visualizer.html" class="btn btn-primary btn-lg">Launch the Visualizer &rarr;</a>
+                    <a href="#top" class="btn btn-outline btn-lg">↑ Back to Top</a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ── FOOTER ── -->
+    <footer>
+        <div class="container">
+            <div class="footer-inner">
+                <div>
+                    <div class="footer-logo">CFG Derivation &amp; Parse Tree Visualizer</div>
+                    <p class="footer-desc">An interactive educational tool for visualizing Context-Free Grammar
+                        derivations and parse trees. Built for students studying formal languages, compilers, and
+                        automata theory.</p>
+                </div>
+                <div style="display:flex;flex-direction:column;align-items:flex-end;gap:14px">
+                    <div class="footer-links">
+                        <a href="visualizer.html">Launch App</a>
+                        <a href="#features">Features</a>
+                        <a href="#howitworks">How It Works</a>
+                        <a href="https://github.com" target="_blank" rel="noopener">GitHub ↗</a>
+                    </div>
+                    <p class="footer-copy">Built with HTML, CSS &amp; D3.js &nbsp;·&nbsp; Open source</p>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // Intersection Observer for reveal animations
+        const revealEls = document.querySelectorAll('.reveal');
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('visible');
+                    observer.unobserve(entry.target);
+                }
+            });
+        }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+        revealEls.forEach(el => observer.observe(el));
+
+        // Hamburger menu toggle
+        const hamburger = document.querySelector('.hamburger');
+        const navLinks = document.querySelector('.nav-links');
+        hamburger.addEventListener('click', () => {
+            hamburger.classList.toggle('active');
+            navLinks.classList.toggle('active');
+        });
+    </script>
+</body>
+
+</html>

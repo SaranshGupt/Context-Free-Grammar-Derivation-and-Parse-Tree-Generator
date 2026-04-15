@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CFG Visualizer — Derivation & Parse Tree Explorer</title>
+  <meta name="description"
+    content="Visualize leftmost and rightmost derivations and parse trees for Context-Free Grammars interactively." />
+  <link rel="stylesheet" href="style.css" />
+  <!-- D3.js v7 from CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+</head>
+
+<body>
+
+  <!-- ── Tooltip ── -->
+  <div id="tooltip"></div>
+
+  <!-- ── Header ── -->
+  <header>
+    <div class="badge">Formal Languages &amp; Automata</div>
+    <h1>CFG Derivation Visualizer</h1>
+    <p>Enter a Context-Free Grammar, type a string, and watch it parse in real time.</p>
+  </header>
+
+  <!-- ── Main Grid ── -->
+  <main>
+
+    <!-- ── Grammar Panel ── -->
+    <section class="card" id="grammar-panel" aria-label="Grammar Input">
+      <div class="grammar-header"
+        style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+        <div class="card-title" style="margin-bottom: 0;"><span class="dot"></span>Grammar Rules</div>
+        <div class="grammar-tools" style="display: flex; gap: 8px;">
+          <button id="btn-l2r" aria-label="Convert Left to Right Recursion"
+            style="font-size: 0.72rem; padding: 4px 10px; border-radius: 4px; border: 1px solid var(--border-accent); background: rgba(255,106,0,0.1); color: var(--orange); cursor: pointer; font-weight: 600;">Left
+            ➡ Right</button>
+          <button id="btn-r2l" aria-label="Convert Right to Left Recursion"
+            style="font-size: 0.72rem; padding: 4px 10px; border-radius: 4px; border: 1px solid var(--border-accent); background: rgba(255,106,0,0.1); color: var(--orange); cursor: pointer; font-weight: 600;">Right
+            ➡ Left</button>
+        </div>
+      </div>
+
+      <textarea id="grammar-input" spellcheck="false" autocomplete="off"
+        placeholder="S → aSb | ε&#10;E → E + T | T&#10;T → id" aria-label="Grammar production rules"></textarea>
+
+      <p class="hint">
+        Use <code>→</code> or <code>-></code> · Separate alternatives with <code>|</code> ·
+        Use <code>ε</code> or <code>eps</code> for epsilon · Each line is one rule.<br />
+        <strong style="color:var(--accent-violet)">Uppercase</strong> = non-terminal &nbsp;
+        <strong style="color:var(--accent-teal)">Lowercase / symbols</strong> = terminal
+      </p>
+
+      <div class="examples-row" id="examples-row" aria-label="Load example grammar"></div>
+    </section>
+
+    <!-- ── String & Mode Panel ── -->
+    <section class="card" id="input-panel" aria-label="String Input">
+      <div class="card-title"><span class="dot"
+          style="background:var(--orange);box-shadow:0 0 8px var(--orange)"></span>Derive String</div>
+      <div class="input-row">
+        <input type="text" id="string-input" placeholder="Enter string (e.g. aabb or leave blank for ε)"
+          aria-label="Input string to derive" autocomplete="off" spellcheck="false" />
+
+        <div class="radio-group" role="radiogroup" aria-label="Derivation mode">
+          <label>
+            <input type="radio" name="mode" value="leftmost" checked />
+            ⬅ Leftmost
+          </label>
+          <label>
+            <input type="radio" name="mode" value="rightmost" />
+            Rightmost ➡
+          </label>
+        </div>
+
+        <button id="derive-btn" class="btn-derive" aria-label="Run derivation">
+          <span class="icon">▶</span> Derive
+        </button>
+      </div>
+      <div id="status-area" style="margin-top:14px;"></div>
+    </section>
+
+    <!-- ── Derivation Steps Panel ── -->
+    <section class="card" id="derivation-panel" aria-label="Derivation Steps">
+      <div class="card-title"><span class="dot" style="background:var(--orange)"></span>Derivation Steps</div>
+      <div class="steps-container" id="steps-container">
+        <div class="empty-state" style="min-height:80px;">
+          <div class="empty-icon" style="font-size:1.6rem;">📋</div>
+          <p>Step-by-step derivation will appear here after you click <strong>Derive</strong>.</p>
+        </div>
+      </div>
+      <!-- Legend -->
+      <div class="legend">
+        <span class="legend-item">
+          <span
+            style="display:inline-block;width:10px;height:10px;border-radius:2px;border:2px solid var(--orange);background:transparent;margin-right:4px;"></span>
+          <span style="color:var(--orange)">Non-terminal (active: highlighted)</span>
+        </span>
+        <span class="legend-item">
+          <span
+            style="display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--text-primary);margin-right:4px;"></span>
+          <span style="color:var(--text-primary)">Terminal</span>
+        </span>
+        <span class="legend-item">
+          <span
+            style="display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--text-muted);margin-right:4px;"></span>
+          <span style="color:var(--text-muted)">ε (epsilon)</span>
+        </span>
+      </div>
+    </section>
+
+    <!-- ── Parse Tree Panel ── -->
+    <section class="card" id="tree-panel" aria-label="Parse Tree Visualization">
+      <div
+        style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:8px;">
+        <div class="card-title" style="margin-bottom:0;"><span class="dot"
+            style="background:var(--orange)"></span>Parse Tree</div>
+        <div style="font-size:0.75rem;color:var(--text-muted);">Scroll to zoom · Drag to pan · Click node to highlight
+          subtree</div>
+      </div>
+
+      <div id="node-derivation-info"
+        style="text-align:center; min-height:1.5rem; margin-bottom:8px; font-size:0.9rem; color:var(--text-muted)">
+        Click a node to see its derivation rule here.
+      </div>
+
+      <div id="tree-svg-container">
+        <div class="empty-state">
+          <div class="empty-icon">🌳</div>
+          <p>The graphical parse tree will appear here after derivation.</p>
+        </div>
+      </div>
+
+      <!-- Tree Legend -->
+      <div class="legend">
+        <span class="legend-item">
+          <span class="legend-dot nt"></span>Non-terminal
+        </span>
+        <span class="legend-item">
+          <span class="legend-dot t"></span>Terminal
+        </span>
+        <span class="legend-item">
+          <span class="legend-dot eps"></span>ε (epsilon)
+        </span>
+      </div>
+    </section>
+
+    <!-- ── All Derivations Panel ── -->
+    <section class="card" id="all-derivations-panel" aria-label="All LHD and RHD Derivations">
+      <div class="card-title"><span class="dot" style="background:var(--accent-violet)"></span>All Derivations (LHD
+        &amp; RHD)</div>
+      <p style="font-size:0.82rem;color:var(--text-muted);margin-bottom:12px;">
+        All leftmost (LHD) and rightmost (RHD) derivations for the entered string (up to 8 each). Multiple LHD or RHD
+        sequences indicate ambiguity.
+      </p>
+      <div id="all-derivations-container"></div>
+    </section>
+
+    <!-- ── Ambiguity Check Panel ── -->
+    <section class="card" id="ambiguity-panel" aria-label="Ambiguity Check">
+      <div class="card-title"><span class="dot" style="background:#f59e0b"></span>Ambiguity Check</div>
+      <div id="ambiguity-box"></div>
+    </section>
+
+  </main>
+
+  <script src="app.js"></script>
+</body>
+
+</html>
